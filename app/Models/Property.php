@@ -16,6 +16,7 @@ public function getRouteKeyName()
     protected $fillable = [
         'user_id',
         'project_id',
+        'project_name',
         'city',
         'property_type',
         'listing_type',
@@ -55,6 +56,24 @@ public function getRouteKeyName()
     public function project()
     {
         return $this->belongsTo(Project::class);
+    }
+
+    // Project info: the listed project, or the custom one the owner typed in
+    public function getDisplayProjectNameAttribute()
+    {
+        return $this->project_name
+            ?? $this->project?->project_name
+            ?? ($this->property_details['custom_project_name'] ?? null);
+    }
+
+    public function getDisplayProjectLocationAttribute()
+    {
+        return $this->project?->location ?? ($this->property_details['custom_project_location'] ?? null);
+    }
+
+    public function getDisplayProjectDeveloperAttribute()
+    {
+        return $this->project?->developer_name ?? ($this->property_details['custom_project_developer'] ?? null);
     }
 
     public function getPricePerSqftAttribute()

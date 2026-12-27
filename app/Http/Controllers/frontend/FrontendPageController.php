@@ -1263,8 +1263,10 @@ You can use this page to discover and compare <strong>{$configurationText}{$prop
 		$allImages = array_merge($propertyImages, $projectImages);
 		$finalImages = array_slice($allImages, 0, 5);
 
-		$developerId = json_decode($property->project->floor_plans_description);
-		$developerDetails = Developer::findOrFail($developerId);
+		// Custom projects (added by the owner) have no linked project or developer
+		$developerDetails = $property->project
+			? Developer::findOrFail(json_decode($property->project->floor_plans_description))
+			: collect();
 
 		$property->developerDetails = $developerDetails;
 

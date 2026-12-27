@@ -10,7 +10,15 @@
 <div class="card mb-4 shadow-sm">
     <div class="card-header fw-semibold">Basic Information</div>
     <div class="card-body">
-        <p><strong>Project:</strong> {{ optional($property->project)->project_name ?? '-' }}</p>
+        <p><strong>Project:</strong> {{ $property->display_project_name ?? '-' }}
+            @if (!$property->project && $property->display_project_name)
+            <span class="badge badge-warning bg-warning text-dark">Custom - not in project list</span>
+            @endif
+        </p>
+        @if (!$property->project && $property->display_project_name)
+        <p><strong>Project Locality:</strong> {{ $property->display_project_location ?? '-' }}</p>
+        <p><strong>Project Developer:</strong> {{ $property->display_project_developer ?? '-' }}</p>
+        @endif
         <p><strong>City:</strong> {{ $property->city }}</p>
         <p><strong>Property Type:</strong> {{ ucfirst($property->property_type) }}</p>
         <p><strong>Listing Type:</strong> {{ ucfirst($property->listing_type) }}</p>

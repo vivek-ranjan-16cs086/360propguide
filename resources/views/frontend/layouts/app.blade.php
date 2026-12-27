@@ -856,96 +856,71 @@
     });
   </script>
   <script defer>
-    const input = document.getElementById('galleries');
-    const dropArea = document.getElementById('drop-area');
-    const previewContainer = document.getElementById('preview');
-    let selectedFiles = [];
+    // Gallery upload: delegated handlers, because the step content is loaded over AJAX
+    (function() {
+      const filesByInput = new WeakMap(); // selected files for each rendered file input
 
-    // Reset previews and selected files on load
-    window.addEventListener('DOMContentLoaded', () => {
-      previewContainer?.innerHTML = '';
-      selectedFiles = [];
-    });
+      const getInput = () => document.getElementById('galleries');
+      const getDropArea = (e) => e.target.closest ? e.target.closest('#drop-area') : null;
 
-    // Prevent default drag behaviors
-    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
-      dropArea.addEventListener(eventName, (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-      });
-    });
+      function addFiles(input, fileList) {
+        const images = Array.from(fileList).filter(file => file.type.startsWith('image/'));
+        setFiles(input, (filesByInput.get(input) || []).concat(images));
+      }
 
-    // Highlight on drag
-    ['dragenter', 'dragover'].forEach(eventName => {
-      dropArea.addEventListener(eventName, () => dropArea.classList.add('border-primary'));
-    });
-    ['dragleave', 'drop'].forEach(eventName => {
-      dropArea.addEventListener(eventName, () => dropArea.classList.remove('border-primary'));
-    });
+      // Keep the file input and the previews in step with the selected files
+      function setFiles(input, files) {
+        filesByInput.set(input, files);
+        const dataTransfer = new DataTransfer();
+        files.forEach(file => dataTransfer.items.add(file));
+        input.files = dataTransfer.files;
+        renderPreviews(input, files);
+      }
 
-    // Handle drop
-    dropArea.addEventListener('drop', (e) => {
-      const files = Array.from(e.dataTransfer.files).filter(file => file.type.startsWith('image/'));
-      selectedFiles.push(...files);
-      updateFileInput();
-      renderPreviews();
-    });
+      function renderPreviews(input, files) {
+        const previewContainer = document.getElementById('preview');
+        if (!previewContainer) return;
+        previewContainer.innerHTML = '';
 
-    // Handle file input change
-    input.addEventListener('change', (e) => {
-      const files = Array.from(e.target.files).filter(file => file.type.startsWith('image/'));
-      selectedFiles.push(...files);
-      updateFileInput();
-      renderPreviews();
-    });
-
-    // Update input's file list to include selected files
-    function updateFileInput() {
-      const dataTransfer = new DataTransfer();
-      selectedFiles.forEach(file => dataTransfer.items.add(file));
-      input.files = dataTransfer.files;
-    }
-
-    // Render image previews
-    function renderPreviews() {
-      previewContainer.innerHTML = '';
-
-      selectedFiles.forEach((file, i) => {
-        const reader = new FileReader();
-        reader.onload = function(e) {
+        files.forEach((file) => {
           const div = document.createElement('div');
           div.className = 'position-relative mb-3 me-2';
           div.style.width = '120px';
           div.style.height = '120px';
-          div.style.display = 'inline-block';
 
           const img = document.createElement('img');
-          img.src = e.target.result;
+          const objectUrl = URL.createObjectURL(file);
+          img.onload = img.onerror = () => URL.revokeObjectURL(objectUrl);
+          img.src = objectUrl;
           img.className = 'w-100 h-100 object-fit-contain border rounded';
 
           const closeBtn = document.createElement('span');
           closeBtn.innerHTML = '&times;';
           closeBtn.className =
             'position-absolute top-0 end-0 bg-danger text-white rounded-circle small imageX';
-          closeBtn.style.cursor = 'pointer';
-          closeBtn.style.transform = 'translate(50%, -50%)';
-          closeBtn.style.zIndex = '2';
-          closeBtn.dataset.index = i;
-
-          closeBtn.addEventListener('click', (event) => {
-            const idx = parseInt(event.target.dataset.index);
-            selectedFiles.splice(idx, 1);
-            updateFileInput();
-            renderPreviews();
+          closeBtn.addEventListener('click', () => {
+            setFiles(input, filesByInput.get(input).filter(item => item !== file));
           });
 
-          div.appendChild(img);
-          div.appendChild(closeBtn);
+          div.append(img, closeBtn);
           previewContainer.appendChild(div);
-        };
-        reader.readAsDataURL(file);
+        });
+      }
+
+      ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        document.addEventListener(eventName, (e) => {
+          const dropArea = getDropArea(e);
+          if (!dropArea) return;
+          e.preventDefault();
+          dropArea.classList.toggle('bg-light', eventName === 'dragenter' || eventName === 'dragover');
+          if (eventName === 'drop' && getInput()) addFiles(getInput(), e.dataTransfer.files);
+        });
       });
-    }
+
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'galleries') addFiles(e.target, e.target.files);
+      });
+    })();
   </script>
   <script>
     //add overlay on scroll up
@@ -1080,34 +1055,43 @@
   <script>
     $(document).ready(function() {
       let debounceTimer;
+      let lastRequest = 0;
 
-      $('#project_search').on('input', function() {
+      // Delegated handlers, because the step content is replaced over AJAX
+      $(document).on('input', '#project_search', function() {
         clearTimeout(debounceTimer);
+        const query = $(this).val().trim();
 
-        const query = $(this).val();
-
-        if (query.length < 2) {
-          $('#project_suggestions').hide();
-          return;
-        }
+        // The text changed, so any earlier selection no longer applies
+        setProject('', {});
 
         debounceTimer = setTimeout(function() {
-          fetchProjects(query);
+          fetchProjects(query.length < 2 ? '' : query);
         }, 300);
       });
 
-      //New: Fetch all on focus/click
-      $('#project_search').on('focus click', function() {
-        const query = $(this).val();
-
-        // Fetch all projects if query is empty or too short
-        if (query.length < 2) {
+      // Show the city's projects on focus/click
+      $(document).on('focus click', '#project_search', function() {
+        if ($(this).val().trim().length < 2) {
           fetchProjects('');
         }
       });
 
-      // Extracted function to reuse logic
+      // Store either a listed project id or custom project details
+      function setProject(id, custom) {
+        $('#project_id').val(id).prop('required', !custom.name);
+        $('#custom_project_name').val(custom.name || '');
+        $('#custom_project_location').val(custom.location || '');
+        $('#custom_project_developer').val(custom.developer || '');
+      }
+
+      function clearProjectError() {
+        $('#project_search, #project_id').removeClass('is-invalid')
+          .closest('.mb-4').find('.invalid-feedback').text('');
+      }
+
       function fetchProjects(keyword) {
+        const requestId = ++lastRequest;
         $.ajax({
           url: '/projects/search',
           method: 'POST',
@@ -1120,36 +1104,89 @@
             projectType: "{{ $property->property_type ?? '' }}"
           },
           success: function(response) {
-            const suggestions = response.data;
-            let html = '';
-
-            if (suggestions.length > 0) {
-              suggestions.forEach(function(project) {
-                html +=
-                  `<a href="#" class="list-group-item list-group-item-action" data-id="${project.id}" data-name="${project.name}">${project.name}</a>`;
-              });
-            } else {
-              html = `<div class="list-group-item disabled">No results</div>`;
-            }
-
-            $('#project_suggestions').html(html).show();
+            if (requestId === lastRequest) renderSuggestions(response.data || [], keyword);
+          },
+          error: function() {
+            if (requestId === lastRequest) renderSuggestions([], keyword);
           }
         });
       }
 
+      function renderSuggestions(items, keyword) {
+        const $list = $('#project_suggestions').empty();
+
+        // Search also returns cities, areas and listings; only projects can be selected here
+        const projects = items.filter(item => item.type === 'project' && item.id);
+
+        projects.forEach(function(project) {
+          $('<a href="#" class="list-group-item list-group-item-action project-option"></a>')
+            .text(project.name)
+            .data({ id: project.id, name: project.name })
+            .appendTo($list);
+        });
+
+        if (!projects.length) {
+          $('<div class="list-group-item disabled"></div>').text('No matching project found').appendTo($list);
+        }
+
+        $('<a href="#" class="list-group-item list-group-item-action fw-semibold text-primary add-custom-project"></a>')
+          .text(keyword ? `+ Add "${keyword}" as new` : '+ Not in the list? Add new')
+          .appendTo($list);
+
+        $list.show();
+      }
 
       // Select project from dropdown
-      $(document).on('click', '#project_suggestions a', function(e) {
+      $(document).on('click', '#project_suggestions .project-option', function(e) {
         e.preventDefault();
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-
-        $('#project_search').val(name);
-        $('#project_id').val(id);
+        $('#project_search').val($(this).data('name'));
+        setProject($(this).data('id'), {});
+        clearProjectError();
         $('#project_suggestions').hide();
       });
 
+      // Open the "add new" popup with the typed name filled in
+      $(document).on('click', '#project_suggestions .add-custom-project', function(e) {
+        e.preventDefault();
+        $('#project_suggestions').hide();
+        $('#customProjectForm .is-invalid').removeClass('is-invalid');
+        $('#modal_project_name').val($('#project_search').val().trim());
+        $('#modal_project_location').val($('#custom_project_location').val());
+        $('#modal_project_developer').val($('#custom_project_developer').val());
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('customProjectModal')).show();
+      });
 
+      $(document).on('shown.bs.modal', '#customProjectModal', function() {
+        $('#modal_project_name').trigger('focus');
+      });
+
+      $(document).on('submit', '#customProjectForm', function(e) {
+        e.preventDefault();
+        const custom = {};
+        let valid = true;
+
+        ['name', 'location', 'developer'].forEach(function(field) {
+          const $input = $('#modal_project_' + field);
+          const value = $input.val().trim();
+          let message = '';
+
+          if (field === 'name' && value.length < 2) message = 'Please enter the name';
+          else if (/[<>]/.test(value)) message = 'The characters < and > are not allowed';
+
+          $input.toggleClass('is-invalid', message !== '').siblings('.invalid-feedback').text(message);
+          if (message) valid = false;
+          custom[field] = value;
+        });
+
+        if (!valid) return;
+
+        clearTimeout(debounceTimer);
+        lastRequest++; // ignore searches still in flight
+        $('#project_search').val(custom.name);
+        setProject('', custom);
+        clearProjectError();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('customProjectModal')).hide();
+      });
 
       // Hide dropdown when clicking outside
       $(document).click(function(e) {

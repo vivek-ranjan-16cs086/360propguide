@@ -32,12 +32,19 @@
                                     <label for="project_search">Building/Project/Society</label>
                                 </div>
 
-                                <input class="form-control" data-label="Project" type="hidden" required name="project_id" id="project_id"
+                                @php
+                                $isCustomProject = !$property->project_id && !empty($property->property_details['custom_project_name']);
+                                @endphp
+                                <input class="form-control" data-label="A project selected from the list (or added as new)" type="hidden" @required(!$isCustomProject) name="project_id" id="project_id"
                                     value="{{ old('project_id', $property->project_id ?? '') }}">
+                                @foreach (['name', 'location', 'developer'] as $field)
+                                <input type="hidden" name="custom_project_{{ $field }}" id="custom_project_{{ $field }}"
+                                    value="{{ $isCustomProject ? ($property->property_details['custom_project_' . $field] ?? '') : '' }}">
+                                @endforeach
                                 <div class="invalid-feedback"></div>
 
                                 <div id="project_suggestions" class="list-group position-absolute w-100 shadow-lg"
-                                    style="z-index: 1000; display: none;"></div>
+                                    style="z-index: 1000; display: none; max-height: 320px; overflow-y: auto;"></div>
                             </div>
 
                         </div>
@@ -190,3 +197,36 @@
     </div>
 </div>
 
+{{-- Popup: add a building/project/society that is not in the list --}}
+<div class="modal fade" id="customProjectModal" tabindex="-1" aria-hidden="true" aria-labelledby="customProjectTitle">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="customProjectForm" novalidate>
+            <div class="modal-header">
+                <h5 class="modal-title" id="customProjectTitle">Add Building/Project/Society</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="modal_project_name">Name <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control shadow-none" id="modal_project_name" maxlength="150" autocomplete="off">
+                    <div class="invalid-feedback"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="modal_project_location">Locality / Sector</label>
+                    <input type="text" class="form-control shadow-none" id="modal_project_location" maxlength="150" autocomplete="off">
+                    <div class="invalid-feedback"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="modal_project_developer">Builder / Developer</label>
+                    <input type="text" class="form-control shadow-none" id="modal_project_developer" maxlength="150" autocomplete="off">
+                    <div class="invalid-feedback"></div>
+                </div>
+                <p class="text-muted small mb-0">City: {{ $property->city }}</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn customBtn">Add &amp; Select</button>
+            </div>
+        </form>
+    </div>
+</div>

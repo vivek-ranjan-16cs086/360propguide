@@ -22,7 +22,7 @@
             <div class="card mb-4 shadow-sm">
                 <div class="card-header fw-semibold">Basic Information</div>
                 <div class="card-body">
-                    <p><strong>Project:</strong> {{ optional($property->project)->project_name ?? '-' }}</p>
+                    <p><strong>Project:</strong> {{ $property->display_project_name ?? '-' }}</p>
                     <p><strong>City:</strong> {{ $property->city }}</p>
                     <p><strong>Property Type:</strong> {{ ucfirst($property->property_type) }}</p>
                     <p><strong>Listing Type:</strong> {{ ucfirst($property->listing_type) }}</p>

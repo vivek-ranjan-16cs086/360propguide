@@ -43,7 +43,7 @@
     "description" => $propertyDescription,
 
     "image" => 
-         url('storage/' . $gallery[0])
+         url('storage/' . ($gallery[0] ?? 'frontend/favicon.jpg'))
         ,
 
     "datePosted" => optional($property->created_at)->format('Y-m-d'),
@@ -115,10 +115,12 @@
     <div class="row mb-4">
         <div class="mb-3 col-md-6">
             <h1 class="h3">{{$property->title}}</h1>
+            @if($property->display_project_developer)
             <p class="mb-0">
-                By <span class="text-primary">{{$property->project->developer_name}}</span>
+                By <span class="text-primary">{{$property->display_project_developer}}</span>
             </p>
-            <p class="text-secondary mb-0">{{$property->project->location}}</p>
+            @endif
+            <p class="text-secondary mb-0">{{$property->display_project_location ?? $property->city}}</p>
         </div>
         
         <div class="mb-md-0 ms-auto col-md-auto text-lg-end text-sm-end">
@@ -175,6 +177,7 @@
         </div>
     </div>
 
+		@if(!empty($finalImages))
 		{{-- Desktop Grid (md and up) --}}
 	<div class="row d-none d-md-flex">
 		@foreach($finalImages as $index => $image)
@@ -219,6 +222,7 @@
 			<span class="carousel-control-next-icon custom-arrow"></span> 
 		</button>
 	</div>
+	@endif
 
 
 </div>
@@ -243,8 +247,12 @@
                                     <p class="property-overview__label">Project Name</p>
                                 </div>
                                 <div class="property-overview__value">
+                                    @if($property->project)
                                     <a href="{{ url('projects', $property->project->slug) }}" target="_blank" class="text-primary text-decoration-underline">
                                         {{ $property->project->project_name ?? 'N/A' }}</a>
+                                    @else
+                                    {{ $property->display_project_name ?? 'N/A' }}
+                                    @endif
                                 </div>
                             </div>
                         </div>
@@ -465,7 +473,7 @@
                     <p>{{ $property->advanced_details['description'] ?? 'N/A' }}</p>
                 </div> 
                 <!-- location -->
-                @if(!empty($property->project->location_video))
+                @if(!empty($property->project?->location_video))
 				<div class="section project-details-card mb-4" id="location">
 					<div class="h4 mb-4 fw-bold text-dark">Location</div>
 
@@ -501,6 +509,7 @@
                     </div>
                 </div>
                 <!-- dev backgrounds -->
+                @if($property->project)
                 <div class="possessions section project-details-card mb-4" id="developer">
                     <div class="h4 mb-4 fw-bold text-dark">About Developer</div>
                     <div class="row align-items-md-center mb-3">
@@ -534,6 +543,7 @@
                     </div>
                     {!!$property->project->developer_background_dscp!!}
                 </div>
+                @endif
                 <div class="d-block d-lg-none ppc-form col-md-8 mx-auto col-lg-12">
                     <div class="row p-4">
                        @php

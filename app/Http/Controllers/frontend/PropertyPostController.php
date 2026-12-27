@@ -83,7 +83,7 @@ class PropertyPostController extends Controller
         if ($property->step_id < 1) return $this->redirectToStep($property);
         $data = $property ?? [];
         $currentStep = 1;
-        $projectName = optional($property->project)->project_name; // Will return null safely if project is missing
+        $projectName = $property->display_project_name; // Listed project or the owner's custom one
         // dd($data);
         if (request()->ajax()) {
             return view('frontend.properties.steps.partials.property_partial', compact('property', 'data', 'projectName', 'currentStep'))->render();
@@ -98,7 +98,12 @@ class PropertyPostController extends Controller
     $isPlot = $property->property_type === 'plots';
 
     $rules = [
-        'project_id' => 'required|integer',
+        // Either a listed project or a custom one added from the popup.
+        // Angle brackets are refused because the name ends up in titles and SEO markup.
+        'project_id' => 'nullable|required_without:custom_project_name|integer|exists:projects,id',
+        'custom_project_name' => ['nullable', 'string', 'min:2', 'max:150', 'not_regex:/[<>]/'],
+        'custom_project_location' => ['nullable', 'string', 'max:150', 'not_regex:/[<>]/'],
+        'custom_project_developer' => ['nullable', 'string', 'max:150', 'not_regex:/[<>]/'],
         'configuration' => 'required|string',
         'area' => 'required|numeric',
         'area_unit' => 'required|string',
@@ -111,15 +116,30 @@ class PropertyPostController extends Controller
         $rules['construction_status'] = 'required|string';
     }
 
-    $validated = $request->validate($rules);
+    $validated = $request->validate($rules, [
+        'project_id.required_without' => 'Please select a project from the list or add a new one.',
+        'project_id.exists' => 'Please select a project from the list or add a new one.',
+    ]);
 
-    $property->project_id = $validated['project_id'];
+    $property->project_id = $validated['project_id'] ?? null;
+    // Keep the human-readable value independently of the optional project FK.
+    $property->project_name = $property->project_id
+        ? Project::whereKey($property->project_id)->value('project_name')
+        : ($validated['custom_project_name'] ?? null);
     $property->configuration = $validated['configuration'];
     $property->area = $validated['area'];
     $property->area_unit = $validated['area_unit'];
     $property->total_price = $validated['total_price'];
 	
-	$property->property_details = $request->property_details ?? [];
+    $details = (array) $request->input('property_details', []);
+    foreach (['custom_project_name', 'custom_project_location', 'custom_project_developer'] as $key) {
+        unset($details[$key]);
+        // A listed project always wins over custom details
+        if (!$property->project_id && !empty($validated[$key])) {
+            $details[$key] = $validated[$key];
+        }
+    }
+    $property->property_details = $details;
     
 
     // Only assign furnishing if it exists in validated data
@@ -422,10 +442,8 @@ class PropertyPostController extends Controller
 		}
 
 		// Project Data
-		$project = optional($property->project);
-
-		$projectName = $project->project_name ?? '';
-		$location    = $project->location ?? '';
+		$projectName = $property->display_project_name ?? '';
+		$location    = $property->display_project_location ?? '';
 
 		// Property Data
 		$bhk         = strtoupper(str_replace('_', ' ', $property->configuration));
