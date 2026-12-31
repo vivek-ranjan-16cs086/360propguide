@@ -99,7 +99,7 @@ class MailController extends Controller
 						'phone' => $query->mobile,
 						'email' => $query->email,
 						'project_name' => $projectName,
-						'source_page_name' => $pageName, 
+					'project_name' => $pageName, 
 						'source_url' => $submittedVia,
 						'message' => $query->message,
 					]);

@@ -223,8 +223,7 @@ class FacebookLeadErpSync
             'name' => $lead->name,
             'phone' => $phone,
             'email' => $lead->email,
-            'project_name' => null,
-            'source_page_name' => $formName ?: ($lead->facebook_page_name
+            'project_name' => $formName ?: ($lead->facebook_page_name
                 ?: ($facebook['page_name'] ?? 'Facebook Lead Ads')),
             'meta_app_name' => $facebook['brand'] ?? null,
             'source_url' => null,

@@ -263,7 +263,7 @@ class FacebookWebhookPageConfigTest extends TestCase
         Http::assertSent(function (ClientRequest $request) {
             return $request->url() === 'https://erp.example/api/v1/leads/store'
                 && $request['meta_app_name'] === 'The Wooden Strings'
-                && $request['source_page_name'] === 'TWS Instant Form'
+                && $request['project_name'] === 'TWS Instant Form'
                 && strpos($request['message'], 'Brand:') === false
                 && strpos($request['message'], 'Form: TWS Instant Form') !== false;
         });
